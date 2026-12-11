@@ -446,8 +446,8 @@ CASE="controller mappings"
 has() { grep -qxF -- "$2" "$SEED_DIR/$1" && ok "$1: $3" || bad "$1 lacks '$2' ($3)"; }
 lacks() { grep -qE -- "$2" "$SEED_DIR/$1" && bad "$1: $3" || ok "$1: no $3"; }
 # The Arqulation standalones (gb, gbc, gba: arqGBA; snes: arqSNES; n64: arqN64; md, segacd: arqGEN):
-# one frontend (Arqulators' app), each with its own binary and settings folder (arqSNES 1.1 and
-# arqN64 1.5 still carry the armSNES/armN64 names). Full screen, the Quit hotkey on F4 for Guide+Start,
+# one frontend (Arqulators' app), each with its own binary and settings folder (arqSNES 1.1 still
+# carries the armSNES name). Full screen, the Quit hotkey on F4 for Guide+Start,
 # twice; the flat ~/bios; saves and states in ~/saves/<system>, ~/states/<system> before every game.
 for e in arqgba arqsnes arqn64 arqgen; do
   has $e/frontend.cfg 'fullscreen = true' "seeded full screen"
@@ -458,7 +458,7 @@ done
 python3 - "$SEED_DIR" <<'PY' && ok "the arq definitions: their AppImage's own binary and folder, the system's save/state folders, the Mega CD BIOS" \
   || bad "the arq definitions: binary, args, folders or requirements"
 import json, os, sys
-want = {"arqgba": ("arq_gba", "arq_gba"), "arqsnes": ("armsnes", "armsnes"), "arqn64": ("armn64", "armn64"),
+want = {"arqgba": ("arq_gba", "arq_gba"), "arqsnes": ("armsnes", "armsnes"), "arqn64": ("arq_n64", "arq_n64"),
         "arqgen": ("arq_gen", "arq_gen")}
 for emu, (binary, folder) in want.items():
     d = json.load(open(os.path.join(sys.argv[1], emu, "emulator.json")))
@@ -2715,8 +2715,8 @@ CASE="reset settings (--reset)"
 # RetroForge's own choices. The next launch seeds again (a seed is copied when it is missing).
 RH="$T/reset-home"; rm -rf "$RH"
 mk() { mkdir -p "$(dirname "$RH/$1")" && echo "${2:-x}" > "$RH/$1"; }
-for p in .config/armn64/frontend.cfg .config/armn64/armn64.cfg .config/armn64/games/Some_Game.cfg \
-         .config/armn64/recent.txt bios/armN64/cache/0123.bin saves/n64/m.srm states/n64/m.state1 \
+for p in .config/arq_n64/frontend.cfg .config/arq_n64/arq_n64.cfg .config/arq_n64/games/Some_Game.cfg \
+         .config/arq_n64/recent.txt bios/arqN64/cache/0123.bin saves/n64/m.srm states/n64/m.state1 \
          .local/state/retroforge/restore/arqn64.json .local/state/retroforge/restore/ppsspp.json \
          .config/retroforge/seed-board/arqn64 .config/retroforge/emulators/arqn64.conf \
          .config/retroforge/retroachievements.json \
@@ -2726,13 +2726,13 @@ for p in .config/armn64/frontend.cfg .config/armn64/armn64.cfg .config/armn64/ga
 done
 reset_run() { HOME="$RH" RETROFORGE_STATE_DIR="$RH/.local/state/retroforge" "$LAUNCH" --reset "$1" 2>"$T/reset.err"; echo $?; }
 [ "$(reset_run arqn64)" = 0 ] && ok "arqn64: exit 0" || bad "arqn64: exit $(reset_run arqn64): $(cat "$T/reset.err")"
-gone=""; for p in .config/armn64/frontend.cfg .config/armn64/armn64.cfg .config/armn64/games \
+gone=""; for p in .config/arq_n64/frontend.cfg .config/arq_n64/arq_n64.cfg .config/arq_n64/games \
                   .local/state/retroforge/restore/arqn64.json .config/retroforge/seed-board/arqn64; do
   [ -e "$RH/$p" ] && gone="$gone $p"
 done
 [ -z "$gone" ] && ok "arqn64: its seed, the core's options, the per-game settings, its journal and seed-board record removed" \
   || bad "arqn64: still there:$gone"
-kept=""; for p in .config/armn64/recent.txt bios/armN64/cache/0123.bin saves/n64/m.srm \
+kept=""; for p in .config/arq_n64/recent.txt bios/arqN64/cache/0123.bin saves/n64/m.srm \
                   states/n64/m.state1 .config/retroforge/emulators/arqn64.conf .config/retroforge/retroachievements.json \
                   .local/state/retroforge/restore/ppsspp.json .config/ppsspp/PSP/SYSTEM/ppsspp.ini; do
   [ -f "$RH/$p" ] || kept="$kept $p"
@@ -2764,7 +2764,7 @@ for p in .config/rpcs3/config.yml .config/rpcs3/custom_configs/config_BLUS30443.
 python3 - "$SEED_DIR" <<'PY' && ok "the shipped reset lists: each emulator's per-game settings, nothing broader" || bad "a shipped reset list changed"
 import json, os, sys
 want = {"arqgba": [".config/arq_gba/arq_gba.cfg", ".config/arq_gba/games"], "arqsnes": [".config/armsnes/armsnes.cfg"],
-        "arqn64": [".config/armn64/armn64.cfg", ".config/armn64/games"],
+        "arqn64": [".config/arq_n64/arq_n64.cfg", ".config/arq_n64/games"],
         "arqgen": [".config/arq_gen/arq_gen.cfg", ".config/arq_gen/games"], "armsx2": [".config/ARMSX2/gamesettings"],
         "azahar": [".config/azahar-emu/custom"], "cemu": [".config/Cemu/gameProfiles"], "eden": [".config/eden/custom"],
         "dolphin": [".local/share/dolphin-emu/GameSettings"], "dsperate": [".config/dsperate/games"],
@@ -2781,13 +2781,13 @@ want = {e: v for e, v in want.items() if os.path.isdir(os.path.join(sys.argv[1],
 assert got == want, (got, want)
 PY
 # A symlinked settings file: the link goes, never its target.
-mk elsewhere/real.cfg keep; mkdir -p "$RH/.config/armn64"; ln -sfn "$RH/elsewhere/real.cfg" "$RH/.config/armn64/frontend.cfg"
-[ "$(reset_run arqn64)" = 0 ] && [ ! -L "$RH/.config/armn64/frontend.cfg" ] && [ "$(cat "$RH/elsewhere/real.cfg")" = keep ] \
-  && ok "a symlinked settings file: the link is removed, its target kept" || bad "symlink: $(ls -la "$RH/.config/armn64" "$RH/elsewhere")"
+mk elsewhere/real.cfg keep; mkdir -p "$RH/.config/arq_n64"; ln -sfn "$RH/elsewhere/real.cfg" "$RH/.config/arq_n64/frontend.cfg"
+[ "$(reset_run arqn64)" = 0 ] && [ ! -L "$RH/.config/arq_n64/frontend.cfg" ] && [ "$(cat "$RH/elsewhere/real.cfg")" = keep ] \
+  && ok "a symlinked settings file: the link is removed, its target kept" || bad "symlink: $(ls -la "$RH/.config/arq_n64" "$RH/elsewhere")"
 # A folder where the definition names a file: left alone, exit 5, the rest still removed.
-mkdir -p "$RH/.config/armn64/frontend.cfg"; mk .config/armn64/frontend.cfg/inside; mk .config/armn64/armn64.cfg
+mkdir -p "$RH/.config/arq_n64/frontend.cfg"; mk .config/arq_n64/frontend.cfg/inside; mk .config/arq_n64/arq_n64.cfg
 rc="$(reset_run arqn64)"
-[ "$rc" = 5 ] && [ -f "$RH/.config/armn64/frontend.cfg/inside" ] && [ ! -e "$RH/.config/armn64/armn64.cfg" ] \
+[ "$rc" = 5 ] && [ -f "$RH/.config/arq_n64/frontend.cfg/inside" ] && [ ! -e "$RH/.config/arq_n64/arq_n64.cfg" ] \
   && grep -q "could not remove .*frontend.cfg" "$T/reset.err" \
   && ok "a folder where a settings file belongs: kept, exit 5, the other files still removed" || bad "folder in the way: exit $rc, $(cat "$T/reset.err")"
 [ "$(HOME="$RH" "$LAUNCH" --reset ../arqn64 >/dev/null 2>&1; echo $?)" = 2 ] && ok "a bad emulator name: exit 2" || bad "--reset ../arqn64 was accepted"

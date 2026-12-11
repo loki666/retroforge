@@ -1,9 +1,8 @@
 {
   "notes": [
-    "arqN64 (Nintendo 64): Magnominus's standalone frontend (the Arqulation org's Arqulators app) around the arqN64 core, the successor of armN64.",
-    "v1.5's AppImage still carries the earlier armN64 name: asset armN64-1.5-aarch64.AppImage, binary usr/bin/armn64, settings in ~/.config/armn64. The catalog's asset pattern names armN64-<version>-aarch64.AppImage only, so a later release renamed to arqN64 (binary arq_n64, ~/.config/arq_n64) is never installed under this definition; it needs its own binary and folders here first.",
-    "Core options keep their defaults (Fast/HLE accuracy, GL renderer, Native resolution). The core writes armN64/cache (its GL program binaries, which board-caches drops when the card moves to another GPU) and armN64/TransferPak<n> into ~/bios; ControllerPak saves go to ~/saves/n64.",
-    "reset (Apps > arqN64 > Reset settings): frontend.cfg (its seed), the core's options armn64.cfg and the per-game settings games/. Saves, states and the shader cache stay.",
+    "arqN64 (Nintendo 64): Magnominus's standalone frontend (the Arqulation org's Arqulators app) around the arqN64 core, the successor of armN64 (v1.6 is the first release under the arqN64 name: binary usr/bin/arq_n64, settings in ~/.config/arq_n64).",
+    "Core options keep their defaults (Fast/HLE accuracy, GL renderer, Native resolution). The core writes arqN64/cache (its GL program binaries, which board-caches drops when the card moves to another GPU) and arqN64/TransferPak<n> into ~/bios; Controller Pak saves go to ~/saves/n64/arqN64/ControllerPak.",
+    "reset (Apps > arqN64 > Reset settings): frontend.cfg (its seed), the core's options arq_n64.cfg and the per-game settings games/. Saves, states and the shader cache stay.",
     "Exit: one SIGTERM (OpenGamepadUI's Exit) is SDL's quit event: the frontend leaves its loop through unloadGame, which writes the save (<rom>.srm) before it exits (Arqulators app/main.c SDL_QUIT, writeSaves). No SDL_NO_SIGNAL_HANDLERS.",
     "Plain AppImage (Arqulators package/appimage: Debian 11, SDL2 2.32.10 static, only glibc needed), mounted; its real binary is run, never AppRun. Video on Vulkan (the frontend's default, the image's Turnip), sound through PulseAudio (pipewire-pulse); achievements load the image's libcurl at run time.",
     "--fullscreen: a full-screen window, which gamescope fits to the panel; the frontend scales the picture itself (Sharp filter by default).",
@@ -13,7 +12,7 @@
     "achievements: the player's one RetroAchievements sign-in and Hardcore toggle written into frontend.cfg before every start (cheevos_user, cheevos_token, hardcore; plan standalone-cheevos). Signed out writes an empty name and token, which the frontend reads as signed out; Hardcore blocks loading states."
   ],
   "format": "appimage",
-  "binary": "usr/bin/armn64",
+  "binary": "usr/bin/arq_n64",
   "args": [
     "--fullscreen",
     "{rom}"
@@ -23,7 +22,7 @@
   ],
   "system_settings": [
     {
-      "file": ".config/armn64/frontend.cfg",
+      "file": ".config/arq_n64/frontend.cfg",
       "format": "ini",
       "separator": " = ",
       "set": [
@@ -50,12 +49,12 @@
   "seed": [
     {
       "file": "frontend.cfg",
-      "to": ".config/armn64/frontend.cfg"
+      "to": ".config/arq_n64/frontend.cfg"
     }
   ],
   "achievements": [
     {
-      "file": ".config/armn64/frontend.cfg",
+      "file": ".config/arq_n64/frontend.cfg",
       "format": "ini",
       "separator": " = ",
       "set": [
@@ -78,7 +77,7 @@
     }
   ],
   "reset": [
-    ".config/armn64/armn64.cfg",
-    ".config/armn64/games"
+    ".config/arq_n64/arq_n64.cfg",
+    ".config/arq_n64/games"
   ]
 }
