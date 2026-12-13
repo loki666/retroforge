@@ -177,6 +177,14 @@ wait_panel() {  # $1 = enabled|disabled
 # HW 2026-11-12, Retroid Pocket Nova: off -> PCM closed, ADSP asleep 100 % of 6 s (0 % before);
 # restored -> the shell's stream back on the speaker sink at its old volume.
 AUDIO_STATE=/run/retroforge/audio-profiles
+# The default sink and each playback stream's sink before the park, as pulse indices: a first line
+# "default<TAB>sink", then "stream<TAB>sink". The card's old sinks survive the park and the restore
+# adds a second copy of each, so after the wake WirePlumber can make the Headphones sink the default.
+# A client that drops its stream while the card is off (an emulator does) then opens its new one on
+# Headphones, silent with nothing in the jack. HW 2026-12-13, Retroid Pocket Duo Lite Plus: the
+# emulator's stream 119 on Speaker 65 came back as 146 on Headphones 64; moving it to 65 by index
+# brought the sound back.
+AUDIO_STREAMS=/run/retroforge/audio-streams
 pa() {  # pactl as the session user; non-zero when there is no sound server
   for d in /run/user/*; do
     [ -S "$d/pulse/native" ] || continue
@@ -189,6 +197,11 @@ pa() {  # pactl as the session user; non-zero when there is no sound server
 audio_park() {
   mkdir -p "$(dirname "$AUDIO_STATE")"
   : > "$AUDIO_STATE"
+  # The default by name to index; with two sinks of one name the first listed is the older, live one.
+  _def=$(pa get-default-sink 2>/dev/null)
+  _def=$(pa list short sinks 2>/dev/null | awk -F'\t' -v n="$_def" '$2 == n { print $1; exit }')
+  { [ -n "$_def" ] && printf 'default\t%s\n' "$_def"
+    pa list short sink-inputs 2>/dev/null | cut -f1,2; } > "$AUDIO_STREAMS"
   pa list cards 2>/dev/null \
     | sed -n -e 's/^\tName: //p' -e 's/^\tActive Profile: //p' \
     | while read -r card && read -r prof; do
@@ -202,7 +215,7 @@ audio_park() {
 # 50-retroforge-dont-restore-off.conf keeps that from surviving a reboot, this keeps it from lasting
 # until one).
 audio_unpark() {
-  [ -s "$AUDIO_STATE" ] || { rm -f "$AUDIO_STATE"; return 0; }
+  [ -s "$AUDIO_STATE" ] || { rm -f "$AUDIO_STATE" "$AUDIO_STREAMS"; return 0; }
   while IFS="$(printf '\t')" read -r card prof; do
     _t=1
     until pa set-card-profile "$card" "$prof"; do
@@ -211,6 +224,27 @@ audio_unpark() {
     done
   done < "$AUDIO_STATE"
   rm -f "$AUDIO_STATE"
+  audio_restreams
+}
+# Put the default sink back first, so a stream opened from here on lands on it, then move each stream
+# that is still open back to its old sink, and each stream opened since the park to the default. A
+# sink that went away during the sleep is skipped; WirePlumber has already placed its streams.
+audio_restreams() {
+  [ -s "$AUDIO_STREAMS" ] || { rm -f "$AUDIO_STREAMS"; return 0; }
+  _sinks=$(pa list short sinks 2>/dev/null | cut -f1)
+  _def=$(sed -n 's/^default\t//p' "$AUDIO_STREAMS")
+  printf '%s\n' "$_sinks" | grep -qx "${_def:-x}" || _def=
+  if [ -n "$_def" ]; then
+    pa set-default-sink "$_def" || log "audio: could not set the default sink to $_def"
+  fi
+  pa list short sink-inputs 2>/dev/null | cut -f1,2 | while IFS="$(printf '\t')" read -r stream now; do
+    sink=$(awk -F'\t' -v s="$stream" '$1 == s { print $2; exit }' "$AUDIO_STREAMS")
+    [ -n "$sink" ] || sink=$_def
+    [ -n "$sink" ] && [ "$sink" != "$now" ] || continue
+    printf '%s\n' "$_sinks" | grep -qx "$sink" || continue
+    pa move-sink-input "$stream" "$sink" || log "audio: could not move stream $stream to sink $sink"
+  done
+  rm -f "$AUDIO_STREAMS"
 }
 
 do_suspend() {

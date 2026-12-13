@@ -132,37 +132,63 @@ fi
 
 CASE="audio-park"
 # A kernel suspend parks every sound card on its "off" profile and puts the old profile back on
-# resume. The shipped audio_park/audio_unpark run against a stub pa() that plays pactl: it prints two
-# cards (one already off) and records what it is asked to set.
-for fn in audio_park audio_unpark; do
+# resume, then puts the default sink and the streams back. The shipped audio_park/audio_unpark/
+# audio_restreams run against a stub pa() that plays pactl: SINKS is "index name" pairs, SINK_INPUTS
+# "stream sink" pairs, DEFAULT the default sink's name; what it is asked to set goes to PA_LOG.
+for fn in audio_park audio_unpark audio_restreams; do
   [ -n "$(extract "$fn")" ] || { echo "could not extract $fn() from the shipped script" >&2; exit 1; }
 done
 {
   echo 'log() { :; }'
   echo "AUDIO_STATE=$W/audio-profiles"
+  echo "AUDIO_STREAMS=$W/audio-streams"
   cat <<'STUB'
 pa() {
   case "$1" in
-    list) printf 'Card #0\n\tName: alsa_card.platform-sound\n\tDriver: alsa\n\tProfiles:\n\t\toff: Off (sinks: 0)\n\t\tHiFi (Headphones, Speaker): x\n\tActive Profile: HiFi (Headphones, Speaker)\nCard #1\n\tName: alsa_card.usb-dongle\n\tActive Profile: off\n' ;;
+    get-default-sink) echo "$DEFAULT" ;;
+    set-default-sink) printf 'default %s\n' "$2" >> "$PA_LOG" ;;
+    move-sink-input) printf 'move %s|%s\n' "$2" "$3" >> "$PA_LOG" ;;
     set-card-profile) printf '%s|%s\n' "$2" "$3" >> "$PA_LOG" ;;
+    list)
+      case "$2 $3" in
+        'short sink-inputs') [ -z "$SINK_INPUTS" ] || printf '%s\t%s\tclient\tdriver\tspec\n' $SINK_INPUTS ;;
+        'short sinks') printf '%s\t%s\tPipeWire\tspec\tSUSPENDED\n' $SINKS ;;
+        *) printf 'Card #0\n\tName: alsa_card.platform-sound\n\tDriver: alsa\n\tProfiles:\n\t\toff: Off (sinks: 0)\n\t\tHiFi (Headphones, Speaker): x\n\tActive Profile: HiFi (Headphones, Speaker)\nCard #1\n\tName: alsa_card.usb-dongle\n\tActive Profile: off\n' ;;
+      esac ;;
   esac
 }
 STUB
-  extract audio_park; extract audio_unpark
+  extract audio_park; extract audio_unpark; extract audio_restreams
 } > "$W/audio.sh"
+HP=alsa_output.platform-sound.HiFi__Headphones__sink
+SPK=alsa_output.platform-sound.HiFi__Speaker__sink
 : > "$W/pa.log"
-sh -c ". $W/audio.sh; PA_LOG=$W/pa.log; audio_park"
+# Before the park: Speaker 65 is the default; the shell's stream 84 and the emulator's 119 play on it,
+# a stream 90 was sent to Headphones 64 on purpose.
+sh -c ". $W/audio.sh; PA_LOG=$W/pa.log; SINKS='31 retroforge-fallback 64 $HP 65 $SPK'; DEFAULT=$SPK; SINK_INPUTS='84 65 119 65 90 64'; audio_park"
 [ "$(cat "$W/pa.log")" = 'alsa_card.platform-sound|off' ] \
   && ok "parks the active card on off and leaves a card that is already off alone" \
   || bad "set-card-profile calls: '$(cat "$W/pa.log")'"
 [ "$(cat "$W/audio-profiles")" = "$(printf 'alsa_card.platform-sound\tHiFi (Headphones, Speaker)')" ] \
   && ok "records the profile to restore, spaces and all" \
   || bad "state file: '$(cat "$W/audio-profiles")'"
+[ "$(cat "$W/audio-streams")" = "$(printf 'default\t65\n84\t65\n119\t65\n90\t64')" ] \
+  && ok "records the default sink and the sink of each stream" \
+  || bad "streams file: '$(cat "$W/audio-streams")'"
 : > "$W/pa.log"
-sh -c ". $W/audio.sh; PA_LOG=$W/pa.log; audio_unpark"
-[ "$(cat "$W/pa.log")" = 'alsa_card.platform-sound|HiFi (Headphones, Speaker)' ] && [ ! -e "$W/audio-profiles" ] \
-  && ok "restores the recorded profile and removes the state file" \
-  || bad "restore calls: '$(cat "$W/pa.log")', state file still there: $([ -e "$W/audio-profiles" ] && echo yes || echo no)"
+# After the wake (HW 2026-12-13): the old sinks survived and the restore added Headphones 131; the
+# emulator dropped 119 and opened 146 on Headphones 64; 84 and 90 sit where they were.
+sh -c ". $W/audio.sh; PA_LOG=$W/pa.log; SINKS='31 retroforge-fallback 64 $HP 65 $SPK 131 $HP'; SINK_INPUTS='84 65 146 64 90 64'; audio_unpark"
+[ "$(cat "$W/pa.log")" = "$(printf 'alsa_card.platform-sound|HiFi (Headphones, Speaker)\ndefault 65\nmove 146|65')" ] \
+  && [ ! -e "$W/audio-profiles" ] && [ ! -e "$W/audio-streams" ] \
+  && ok "restores the profile and the default, moves the new stream onto it, leaves the others, removes the state files" \
+  || bad "restore calls: '$(cat "$W/pa.log")', state files left: $(ls "$W"/audio-profiles "$W"/audio-streams 2>/dev/null)"
+: > "$W/pa.log"
+printf 'default\t65\n90\t64\n' > "$W/audio-streams"
+sh -c ". $W/audio.sh; PA_LOG=$W/pa.log; SINKS='31 retroforge-fallback 131 $HP'; SINK_INPUTS='90 131 150 131'; audio_restreams"
+[ ! -s "$W/pa.log" ] && [ ! -e "$W/audio-streams" ] \
+  && ok "touches nothing when the old default and sinks are gone" \
+  || bad "calls with the sinks gone: '$(cat "$W/pa.log")'"
 if grep -qE '^\s*audio_park\s*$' "$SUSPEND" && grep -qE '^\s*audio_unpark\s*$' "$SUSPEND"; then
   ok "do_suspend parks and do_resume unparks"
 else
