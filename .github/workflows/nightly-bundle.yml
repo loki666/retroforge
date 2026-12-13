@@ -77,15 +77,12 @@ jobs:
           head="$(git rev-parse HEAD)"
           short="$(git rev-parse --short=7 HEAD)"
 
-          # VERSION (plan D2): one patch ahead of the last STABLE ota/ tag, plus a UTC timestamp.
-          # `v0.0.8-nightly.202611120230`: unique per run, which publish-bundle.sh's
-          # never-overwrite rule needs; the channel is readable in Settings; and it sorts after the
-          # stable release it builds on. One numeric field, not .YYYYMMDD.HHMM: semver forbids
-          # leading zeros in a numeric identifier, and 02:30 would have one.
-          last="$(git tag -l 'ota/v*' | sed 's|^ota/||' | grep -vE -- '-' | sort -V | tail -1)"
-          [ -n "$last" ] || { echo "::error::no stable ota/v* tag to number the nightly from"; exit 1; }
-          IFS=. read -r major minor patch <<<"${last#v}"
-          version="v$major.$minor.$((patch + 1))-nightly.$(date -u +%Y%m%d%H%M)"
+          # VERSION (plan D2): the UTC date, `v20261213`. No arithmetic on the last stable ota/ tag,
+          # so a stable version that is not x.y.z (ota/v1.0.0a) cannot break the nightly. The
+          # channel is in Settings' channel row, not in the version. ONE NIGHTLY PER DAY: a second
+          # run on the same day builds the same version, and publish-bundle.sh refuses to overwrite
+          # the version latest.json already points at.
+          version="v$(date -u +%Y%m%d)"
 
           # WHAT IS PUBLISHED NOW. A 404 is the normal state before the first nightly.
           published="$(curl -fsS --retry 3 "$OTA_BASE/nightly/latest.json" 2>/dev/null || true)"

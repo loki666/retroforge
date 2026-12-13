@@ -327,9 +327,9 @@ already installed the bad bundle recovers through the boot failsafe, not through
 exempt from "every published bundle gets a hardware install first": a device on Nightly takes builds
 nobody has booted, and Settings says so ("daily untested builds") while Nightly is selected.
 
-- **Version** `vX.Y.(Z+1)-nightly.YYYYMMDDHHMM` (UTC), one patch ahead of the last stable `ota/v*`
-  tag, e.g. `v0.0.8-nightly.202611120230`. Unique per run, which a published version must be, and
-  the version in Settings names the channel. The commit is `latest.json`'s `git`.
+- **Version** `vYYYYMMDD` (UTC date), e.g. `v20261213`, independent of the stable `ota/v*` tags.
+  One nightly per day: a published version is immutable, so a second run on the same day is refused
+  at publish. The commit is `latest.json`'s `git`.
 - **When it builds.** Not when `main` has not moved since the published nightly, and not when `ci.yml`
   has not passed on `main`'s HEAD — except that a published nightly over 30 days old is rebuilt
   anyway, so the bundle on offer is always signed by a cert that is still valid (below). A manual
