@@ -561,6 +561,7 @@ test: verify-lock ## Run every offline suite (host, no build needed)
 	bash $(TESTS_DIR)/test-storage.sh
 	bash $(TESTS_DIR)/test-install.sh
 	bash $(TESTS_DIR)/test-ui.sh
+	bash $(TESTS_DIR)/test-pipefail-guards.sh
 	bash $(TESTS_DIR)/test-lib-pins.sh
 	bash $(TESTS_DIR)/test-lib-container.sh
 	bash $(TESTS_DIR)/test-verify-lock.sh
